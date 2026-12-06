@@ -1,4 +1,4 @@
-const VERSION = '0.2.2';
+const VERSION = '0.3.0';
 
 console.info(
   `%c STATISTICS-TABLE-CARD %c v${VERSION} `,
@@ -17,6 +17,12 @@ const TRANSLATIONS = {
   es: { month: 'Mes', total: 'Total', loading: 'Cargando…', fetch_error: 'No se pudieron cargar las estadísticas', export: 'Exportar', copy_tsv: 'Copiar como TSV', copied: '¡Copiado!', download_csv: 'Descargar CSV' },
   nl: { month: 'Maand', total: 'Totaal', loading: 'Laden…', fetch_error: 'Statistieken konden niet worden geladen', export: 'Exporteren', copy_tsv: 'Kopiëren als TSV', copied: 'Gekopieerd!', download_csv: 'CSV downloaden' },
 };
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
 
 class StatisticsTableCard extends HTMLElement {
   constructor() {
@@ -407,8 +413,10 @@ class StatisticsTableCard extends HTMLElement {
     if (format === 'comma_decimal') return { locale: 'en-US', grouping: true };
     if (format === 'decimal_comma') return { locale: 'de', grouping: true };
     if (format === 'space_comma') return { locale: 'fr', grouping: true };
+    if (format === 'quote_decimal') return { locale: 'de-CH', grouping: true };
+    if (format === 'none') return { locale: 'en-US', grouping: false };
     if (format === 'system') return { locale: undefined, grouping: true };
-    return { locale: this._language(), grouping: format !== 'none' };
+    return { locale: this._language(), grouping: true };
   }
 
   _formatNumber(value, decimals) {
@@ -551,7 +559,7 @@ class StatisticsTableCard extends HTMLElement {
             opacity: 0.7;
           }
         </style>
-        <ha-card><div class="loading">${this._t('loading')}</div></ha-card>
+        <ha-card><div class="loading">${escapeHtml(this._t('loading'))}</div></ha-card>
       `;
       return;
     }
@@ -569,7 +577,7 @@ class StatisticsTableCard extends HTMLElement {
             gap: 8px;
           }
         </style>
-        <ha-card><div class="error">&#9888; ${this._error}</div></ha-card>
+        <ha-card><div class="error">&#9888; ${escapeHtml(this._error)}</div></ha-card>
       `;
       return;
     }
@@ -834,17 +842,17 @@ class StatisticsTableCard extends HTMLElement {
       </style>
       <ha-card>
         <div class="card-header">
-          <span>${title}</span>
+          <span>${escapeHtml(title)}</span>
           <div style="display:flex;align-items:center;gap:6px;">
             <div class="export-wrap">
-              <button class="export-btn" id="btn-export" title="${this._t('export')}">
+              <button class="export-btn" id="btn-export" title="${escapeHtml(this._t('export'))}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
               </button>
               <div class="export-menu" id="export-menu">
-                <button id="btn-copy">${this._t('copy_tsv')}</button>
-                <button id="btn-download">${this._t('download_csv')}</button>
+                <button id="btn-copy">${escapeHtml(this._t('copy_tsv'))}</button>
+                <button id="btn-download">${escapeHtml(this._t('download_csv'))}</button>
               </div>
             </div>
             <div class="year-nav">
@@ -859,14 +867,14 @@ class StatisticsTableCard extends HTMLElement {
             <table>
               <thead>
                 <tr>
-                  <th>${this._t('month')}</th>
-                  ${visibleCols.map(i => entities[i]).map(e => `<th>${e.name}${e.unit ? `<span class="unit">${e.unit}</span>` : ''}</th>`).join('')}
+                  <th>${escapeHtml(this._t('month'))}</th>
+                  ${visibleCols.map(i => entities[i]).map(e => `<th>${escapeHtml(e.name)}${e.unit ? `<span class="unit">${escapeHtml(e.unit)}</span>` : ''}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
                 ${rows.map((row, m) => `
                   <tr class="${isCurrentYear && row.monthIndex === currentMonth ? 'current-month' : ''}">
-                    <td>${row.label}</td>
+                    <td>${escapeHtml(row.label)}</td>
                     ${visibleCols.map(i => {
                       const v = row.values[i];
                       const hasVal = v !== null && !isNaN(v);
@@ -880,7 +888,7 @@ class StatisticsTableCard extends HTMLElement {
               </tbody>
               <tfoot>
                 <tr>
-                  <td>${this._t('total')}</td>
+                  <td>${escapeHtml(this._t('total'))}</td>
                   ${visibleCols.map(i => {
                     const t = totals[i];
                     const yoy = prevTotals ? this._yoyHtml(t, prevTotals[i], entities[i]) : '';

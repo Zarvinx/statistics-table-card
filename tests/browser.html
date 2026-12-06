@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics Table Card regression checks</title>
+<style>
+body {font: 15px system-ui; margin:24px; background:#151515; color:#eee; --primary-text-color:#eee; --secondary-text-color:#aaa; --divider-color:#444; --card-background-color:#222; --secondary-background-color:#292929;}
+main {max-width:1000px; margin:auto;} select {font:inherit; margin-bottom:16px;} pre {white-space:pre-wrap;} statistics-table-card {display:block;}
+</style>
+<main><h1>v0.3.0 browser checks</h1><pre id="results">Running...</pre>
+<label>Scenario <select id="scenario"><option value="none">German / no formatting</option><option value="quote_decimal">German / Swiss formatting</option><option value="decimal_comma">German / decimal comma</option><option value="labels">Custom labels and hidden sources</option></select></label>
+<div id="card"></div></main>
+<script src="../statistics-table-card.js"></script>
+<script>
+const points = value => [2025,2026].map(year => ({start:new Date(year,0,15).getTime(), change:value}));
+const data = {'sensor.day':points(1200.5),'sensor.night':points(34)};
+const config = {
+ year:2026, hide_empty:true, entities:[
+  {entity:'sensor.day',id:'day',name:'Day',hidden:true,decimals:2},
+  {entity:'sensor.night',id:'night',name:'Night',hidden:true,decimals:2},
+  {type:'derived',id:'grid',name:'Grid',formula:'day + night',unit:'kWh',decimals:2,yoy:'percent'},
+ ],
+};
+function make(scenario) {
+ const card=document.createElement('statistics-table-card');
+ card.setConfig({...config, ...(scenario==='labels' ? {labels:{total:'<Total> & "sum"',month:'Month <test>',export:'Export "CSV"',months:Array(12).fill('<Month>')}} : {})});
+ card.hass={locale:{language:'de',number_format:scenario==='labels'?'none':scenario},callWS:async()=>data};
+ return card;
+}
+const check=(condition,message)=>{if(!condition)throw Error(message);return 'PASS '+message;};
+async function run(){
+ const results=[];
+ for(const [format,expected] of [['none','1234.50'],['quote_decimal','1’234.50'],['decimal_comma','1.234,50'],['labels','1234.50']]) {
+  const card=make(format);document.querySelector('#card').replaceChildren(card);
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const root=card.shadowRoot;
+  results.push(check(root.querySelector('tbody td:nth-child(2)').textContent.replace(/[’']/g, "'").startsWith(expected.replace(/[’']/g, "'")),format+' monthly number'));
+  results.push(check(root.querySelectorAll('thead th').length===2,format+' hidden columns'));
+  results.push(check(root.querySelector('tfoot td:nth-child(2)').textContent.replace(/[’']/g, "'").startsWith(expected.replace(/[’']/g, "'")),format+' footer total'));
+  if(format==='labels'){
+   results.push(check(root.querySelector('#btn-export').title==='Export "CSV"','quoted tooltip'));
+   results.push(check(root.querySelector('tfoot td').textContent==='<Total> & "sum"','literal total label'));
+   results.push(check(root.querySelector('tbody td').textContent==='<Month>','literal month label'));
+   results.push(check(!root.querySelector('test,total,month'),'labels create no HTML elements'));
+  }
+ }
+ document.querySelector('#results').textContent=results.join('\n');
+ show();
+}
+function show(){document.querySelector('#card').replaceChildren(make(document.querySelector('#scenario').value));}
+document.querySelector('#scenario').addEventListener('change',show);
+run().catch(error=>{document.querySelector('#results').textContent='FAIL '+error.stack;});
+</script>
