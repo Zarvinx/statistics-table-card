@@ -1,4 +1,4 @@
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 console.info(
   `%c STATISTICS-TABLE-CARD %c v${VERSION} `,
@@ -89,20 +89,7 @@ class StatisticsTableCard extends HTMLElement {
   }
 
   _normalizeEntity(entry, index, missing) {
-    if (typeof entry === 'string') {
-      return {
-        type: 'entity',
-        id: entry,
-        entity: entry,
-        name: entry,
-        unit: '',
-        decimals: 1,
-        yoy: false,
-        mom: false,
-        invert_delta: false,
-        hidden: false,
-      };
-    }
+    if (typeof entry === 'string') entry = { entity: entry };
 
     const isDerived = entry.type === 'derived' || !!entry.formula;
     const entity = {
@@ -414,14 +401,14 @@ class StatisticsTableCard extends HTMLElement {
   }
 
   _language() {
-    return (this._config && this._config.language)
-      || (this._hass && this._hass.locale && this._hass.locale.language)
-      || (this._hass && this._hass.language)
+    return this._config?.language
+      || this._hass?.locale?.language
+      || this._hass?.language
       || 'en';
   }
 
   _t(key) {
-    const override = this._config && this._config.labels[key];
+    const override = this._config?.labels[key];
     if (override !== undefined && override !== null) return String(override);
     const lang = this._language().toLowerCase();
     const table = TRANSLATIONS[lang] || TRANSLATIONS[lang.split('-')[0]] || TRANSLATIONS.en;
@@ -429,8 +416,8 @@ class StatisticsTableCard extends HTMLElement {
   }
 
   _numberLocale() {
-    if (this._config && this._config.language) return { locale: this._config.language, grouping: true };
-    const format = this._hass && this._hass.locale && this._hass.locale.number_format;
+    if (this._config?.language) return { locale: this._config.language, grouping: true };
+    const format = this._hass?.locale?.number_format;
     // Mirrors the "Number format" choice in the HA user profile
     if (format === 'comma_decimal') return { locale: 'en-US', grouping: true };
     if (format === 'decimal_comma') return { locale: 'de', grouping: true };
@@ -493,7 +480,6 @@ class StatisticsTableCard extends HTMLElement {
         const date = new Date(point.start);
         const year = date.getFullYear();
         const month = date.getMonth();
-        if (month < 0 || month > 11) return;
         if (year === this._year) {
           rows[month].values[colIdx] = point.change ?? null;
         } else if (needsYoy && year === this._year - 1) {
@@ -604,7 +590,7 @@ class StatisticsTableCard extends HTMLElement {
     const currentYear = new Date().getFullYear();
 
     const totals = this._buildTotals(rows, entities, 'values');
-    const prevTotals = allRows.length > 0 && allRows[0].prev
+    const prevTotals = allRows[0].prev
       ? this._buildTotals(rows, entities, 'prev')
       : null;
 
@@ -890,7 +876,7 @@ class StatisticsTableCard extends HTMLElement {
                 </tr>
               </thead>
               <tbody>
-                ${rows.map((row, m) => `
+                ${rows.map(row => `
                   <tr class="${isCurrentYear && row.monthIndex === currentMonth ? 'current-month' : ''}">
                     <td>${escapeHtml(row.label)}</td>
                     ${visibleCols.map(i => {
@@ -926,7 +912,7 @@ class StatisticsTableCard extends HTMLElement {
     });
 
     const btnNext = root.getElementById('btn-next');
-    if (btnNext && this._year < currentYear) {
+    if (this._year < currentYear) {
       btnNext.addEventListener('click', () => {
         this._year++;
         this._fetchAndRender();
@@ -959,19 +945,12 @@ class StatisticsTableCard extends HTMLElement {
 
     const buildExportData = () => {
       const header = [this._t('month'), ...visibleCols.map(i => entities[i]).map(e => e.unit ? `${e.name} (${e.unit})` : e.name)];
-      const dataRows = rows.map((row) => [
-        row.label,
-        ...visibleCols.map((i) => {
-          const v = row.values[i];
-          return v !== null && !isNaN(v) ? v.toFixed(entities[i].decimals) : '';
-        }),
-      ]);
       // Export keeps plain dot-decimal numbers so spreadsheets and scripts can parse them reliably
-      const totalRow = [this._t('total'), ...visibleCols.map((i) => {
-        const t = totals[i];
-        return t !== null && !isNaN(t) ? t.toFixed(entities[i].decimals) : '';
+      const exportRow = (label, values) => [label, ...visibleCols.map(i => {
+        const value = values[i];
+        return value !== null && !isNaN(value) ? value.toFixed(entities[i].decimals) : '';
       })];
-      return [header, ...dataRows, totalRow];
+      return [header, ...rows.map(row => exportRow(row.label, row.values)), exportRow(this._t('total'), totals)];
     };
 
     root.getElementById('btn-copy').addEventListener('click', () => {
@@ -998,7 +977,6 @@ class StatisticsTableCard extends HTMLElement {
       URL.revokeObjectURL(a.href);
       exportMenu.classList.remove('open');
     });
-
   }
 
   getCardSize() {
