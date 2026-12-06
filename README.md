@@ -4,10 +4,7 @@ A custom Lovelace card for Home Assistant that displays long-term statistics gro
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="preview-dark.jpg">
-  <img src="preview-light.jpg" alt="Monthly Energy table with derived columns, year-over-year comparisons, totals, and the current month highlighted. Example data.">
-</picture>
+<img src="preview.png" width="544" alt="Monthly Energy example with Grid, Solar, a calculated Total, and year-over-year comparisons.">
 
 ## Features
 
