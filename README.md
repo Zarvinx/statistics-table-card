@@ -20,12 +20,17 @@ A custom Lovelace card for Home Assistant that displays long-term statistics gro
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace / HACS (recommended)
 
-1. Open HACS → Frontend → ⋮ → Custom repositories
-2. Add `https://github.com/Zarvinx/statistics-table-card` as category **Lovelace**
-3. Install **Statistics Table Card**
-4. Reload the configuration
+On Home Assistant 2026.11 or newer, open **Settings → Marketplace**. On older
+versions, open **HACS**. Add `https://github.com/Zarvinx/statistics-table-card`
+as a custom dashboard repository (called **Dashboard** or **Lovelace**, depending
+on your version), then install **Statistics Table Card** and reload your browser.
+
+Existing HACS installations migrate automatically to the Marketplace. No reinstall
+is needed. The repository still uses `hacs.json` and the HACS validation action.
+
+See the [Marketplace migration guide](https://www.home-assistant.io/integrations/marketplace/#coming-from-hacs).
 
 ### Manual
 
