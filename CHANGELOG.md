@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.0 (unreleased)
+## v0.4.0 - 2026-12-06
 
 - Missing sensor inputs count as zero in formulas by default. Set `missing: strict`
   on the card or a derived column to keep the previous behavior. Entirely empty
