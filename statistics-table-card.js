@@ -1,4 +1,4 @@
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 console.info(
   `%c STATISTICS-TABLE-CARD %c v${VERSION} `,
