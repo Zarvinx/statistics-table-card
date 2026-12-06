@@ -669,15 +669,20 @@ class StatisticsTableCard extends HTMLElement {
         }
 
         table {
-          border-collapse: collapse;
+          --table-surface: var(--ha-card-background, var(--card-background-color, #fff));
+          --table-stripe: color-mix(in srgb, var(--primary-text-color, #212121) 3%, var(--table-surface));
+          --table-hover: color-mix(in srgb, var(--primary-text-color, #212121) 6%, var(--table-surface));
+          --table-current: color-mix(in srgb, var(--primary-color, #1976d2) 8%, var(--table-surface));
+          --table-current-hover: color-mix(in srgb, var(--primary-color, #1976d2) 12%, var(--table-surface));
+          border-collapse: separate;
+          border-spacing: 0;
           font-size: 13px;
           width: max-content;
           min-width: 100%;
         }
-        thead tr {
-          border-bottom: 1px solid var(--divider-color);
-        }
         th {
+          background: var(--table-surface);
+          border-bottom: 1px solid var(--divider-color);
           padding: 6px 12px 8px;
           text-align: right;
           color: var(--secondary-text-color);
@@ -693,27 +698,34 @@ class StatisticsTableCard extends HTMLElement {
           position: sticky;
           left: 0;
           z-index: 2;
-          background: var(--card-background-color, #1c1c1c);
+          background: var(--table-surface);
         }
         th:last-child { padding-right: 16px; }
+        th:first-child, td:first-child {
+          border-right: 1px solid var(--divider-color);
+        }
 
         tbody tr {
-          transition: background 0.12s;
-          border-bottom: 1px solid var(--divider-color);
+          --row-background: var(--table-surface);
         }
-        tbody tr:nth-child(even) { background: var(--secondary-background-color, rgba(255,255,255,0.04)); }
-        tbody tr:last-child { border-bottom: none; }
-        tbody tr:hover { background: var(--table-row-color, rgba(255,255,255,0.08)); }
+        tbody tr:nth-child(even) { --row-background: var(--table-stripe); }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { --row-background: var(--table-hover); }
 
         tbody tr.current-month {
-          background: rgba(var(--rgb-primary-color, 25, 118, 210), 0.10);
+          --row-background: var(--table-current);
         }
+        tbody tr.current-month:hover { --row-background: var(--table-current-hover); }
         tbody tr.current-month td:first-child {
-          color: var(--primary-color, #1976d2) !important;
+          color: var(--primary-text-color);
           font-weight: 700;
+          box-shadow: inset 3px 0 var(--primary-color, #1976d2);
         }
 
         td {
+          background: var(--row-background, var(--table-surface));
+          border-bottom: 1px solid var(--divider-color);
+          transition: background-color 0.12s;
           padding: 7px 12px;
           text-align: right;
           color: var(--primary-text-color);
@@ -729,13 +741,6 @@ class StatisticsTableCard extends HTMLElement {
           position: sticky;
           left: 0;
           z-index: 1;
-          background: var(--card-background-color, #1c1c1c);
-        }
-        tbody tr:nth-child(even) td:first-child {
-          background: var(--secondary-background-color, rgba(255,255,255,0.04));
-        }
-        tbody tr.current-month td:first-child {
-          background: transparent;
         }
         td:last-child { padding-right: 16px; }
 
@@ -745,13 +750,11 @@ class StatisticsTableCard extends HTMLElement {
         }
         td.no-value {
           color: var(--disabled-text-color, var(--secondary-text-color));
-          opacity: 0.35;
         }
 
-        tfoot tr {
-          border-top: 2px solid var(--divider-color);
-        }
         tfoot td {
+          border-top: 2px solid var(--divider-color);
+          border-bottom: none;
           padding: 9px 12px;
           text-align: right;
           font-weight: 600;
@@ -769,7 +772,8 @@ class StatisticsTableCard extends HTMLElement {
           letter-spacing: 0.5px;
           position: sticky;
           left: 0;
-          background: var(--card-background-color, #1c1c1c);
+          z-index: 1;
+          background: var(--table-surface);
         }
         tfoot td:last-child { padding-right: 16px; }
 
