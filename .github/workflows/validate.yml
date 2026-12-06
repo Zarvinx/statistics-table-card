@@ -13,3 +13,13 @@ jobs:
       - uses: hacs/action@main
         with:
           category: plugin
+
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+      - run: node --check statistics-table-card.js
+      - run: node tests/card.test.cjs
