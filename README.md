@@ -107,6 +107,7 @@ entities:
 | `title` | string | `Monthly Statistics` | Card title |
 | `year` | number | current year | Initial year; omit to default to current year |
 | `hide_empty` | boolean | `false` | Hide months where all entity values are absent |
+| `missing` | `zero` \| `strict` | `zero` | How derived formulas handle missing sensor inputs. Can be overridden per derived column. |
 | `language` | string | HA user language | Language for month names, labels and number formatting (e.g. `de`, `fr`, `en-GB`). Defaults to the language and number format set in your HA profile. |
 | `month_format` | `short` \| `long` \| `numeric` \| `2-digit` | `short` | How month names are displayed (`Jan` / `Januar` / `1` / `01`) |
 | `labels` | map | — | Override individual texts, see [Localization](#localization) |
@@ -136,6 +137,7 @@ Use `type: derived` to define a calculated column from other columns.
 | `id` | string | generated | Stable column ID for other derived columns. Use letters, numbers, `_`, `.`, `:`, or `-`, and start with a letter or `_` if you want to reference it in a formula. |
 | `name` | string | generated | Column header label |
 | `formula` | string | **required** | Safe math expression using column IDs or entity IDs |
+| `missing` | `zero` \| `strict` | card setting | Override the card's policy for missing sensor inputs in this formula. |
 | `unit` | string | `''` | Unit shown in header |
 | `decimals` | number | `1` | Decimal places |
 | `yoy` | `false` \| `true` \| `'percent'` \| `'raw'` \| `'both'` | `false` | Year-over-year change for the derived values |
@@ -157,7 +159,40 @@ min(a, b, ...)
 max(a, b, ...)
 ```
 
-#### Change display modes (applies to both `yoy` and `mom`)
+### Missing data in formulas
+
+By default, formulas use zero for a sensor that has no reading in a month.
+For example, `total - appliance` returns `100` when `total` is `100` and
+`appliance` has no data. The appliance's own cell still shows `—`.
+This changes the behavior in v0.3.0 and earlier, where the formula also showed `—`.
+
+Set `missing: strict` on the card to keep the previous behavior for every formula:
+
+```yaml
+type: custom:statistics-table-card
+missing: strict
+entities:
+  - entity: sensor.total_energy
+    id: total
+  - entity: sensor.appliance_energy
+    id: appliance
+  - type: derived
+    name: Untracked
+    formula: total - appliance
+```
+
+You can also set `missing: strict` or `missing: zero` on an individual derived
+column to override the card setting.
+
+- Months with no recorded sensor values stay blank, including future months.
+  A recorded zero counts as data, and `hide_empty` can hide entirely empty months.
+- Division by zero stays unavailable. An unavailable derived result also stays
+  unavailable when another formula references it, even with `missing: zero`.
+- Both modes apply to previous-year values and annual totals. Totals still use
+  aggregate source totals, rather than summing monthly formula results. Strict
+  mode checks those aggregate inputs; it does not require complete monthly coverage.
+
+### Change display modes (applies to both `yoy` and `mom`)
 
 | Value | Shows |
 |-------|-------|
@@ -196,7 +231,7 @@ Available label keys: `month`, `total`, `loading`, `fetch_error`, `export`, `cop
 
 - Uses `recorder/statistics_during_period` with `period: month` and `type: change` (delta per month)
 - Months with no recorded data show `—`
-- Division returns `—` when the denominator is missing or zero
+- Division returns `—` when the denominator is zero, or when it is missing in strict mode
 - Formula-based totals are calculated from the totals of the referenced columns, not by summing the monthly formula results
 - Derived columns can reference any column by `id` or by base `entity` ID
 - Circular references between derived columns are rejected

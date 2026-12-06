@@ -55,7 +55,11 @@ class StatisticsTableCard extends HTMLElement {
     if (!config.entities || !Array.isArray(config.entities) || config.entities.length === 0) {
       throw new Error('statistics-table-card: entities array is required');
     }
-    const normalizedEntities = config.entities.map((entry, index) => this._normalizeEntity(entry, index));
+    const missing = config.missing ?? 'zero';
+    if (!['zero', 'strict'].includes(missing)) {
+      throw new Error('statistics-table-card: missing must be "zero" or "strict"');
+    }
+    const normalizedEntities = config.entities.map((entry, index) => this._normalizeEntity(entry, index, missing));
     normalizedEntities.forEach((entity) => {
       if (entity.type !== 'derived') return;
       entity.formulaAst = this._parseFormula(entity.formula);
@@ -84,7 +88,7 @@ class StatisticsTableCard extends HTMLElement {
     }
   }
 
-  _normalizeEntity(entry, index) {
+  _normalizeEntity(entry, index, missing) {
     if (typeof entry === 'string') {
       return {
         type: 'entity',
@@ -118,9 +122,14 @@ class StatisticsTableCard extends HTMLElement {
       if (!entity.formula || typeof entity.formula !== 'string') {
         throw new Error('statistics-table-card: derived columns require a formula string');
       }
+      const missingMode = entity.missing ?? missing;
+      if (!['zero', 'strict'].includes(missingMode)) {
+        throw new Error('statistics-table-card: missing must be "zero" or "strict"');
+      }
       return {
         ...entity,
         type: 'derived',
+        missing: missingMode,
         id: entity.id || `derived_${index}`,
         name: entity.name || entity.id || `Derived ${index + 1}`,
       };
@@ -330,22 +339,26 @@ class StatisticsTableCard extends HTMLElement {
     }
   }
 
-  _evalFormulaNode(node, entities, values, visiting) {
+  _evalFormulaNode(node, entities, values, visiting, missing) {
     if (node.type === 'number') return node.value;
 
     if (node.type === 'ref') {
-      return this._resolveEntityValue(entities, node.index, values, visiting);
+      const value = this._resolveEntityValue(entities, node.index, values, visiting);
+      if (missing === 'zero' && entities[node.index].type === 'entity' && value == null) {
+        return 0;
+      }
+      return value;
     }
 
     if (node.type === 'unary') {
-      const value = this._evalFormulaNode(node.arg, entities, values, visiting);
+      const value = this._evalFormulaNode(node.arg, entities, values, visiting, missing);
       if (value === null || value === undefined || isNaN(value)) return null;
       return node.op === '-' ? -value : value;
     }
 
     if (node.type === 'binary') {
-      const left = this._evalFormulaNode(node.left, entities, values, visiting);
-      const right = this._evalFormulaNode(node.right, entities, values, visiting);
+      const left = this._evalFormulaNode(node.left, entities, values, visiting, missing);
+      const right = this._evalFormulaNode(node.right, entities, values, visiting, missing);
       if (left === null || left === undefined || isNaN(left) || right === null || right === undefined || isNaN(right)) {
         return null;
       }
@@ -356,7 +369,7 @@ class StatisticsTableCard extends HTMLElement {
     }
 
     if (node.type === 'function') {
-      const args = node.args.map((arg) => this._evalFormulaNode(arg, entities, values, visiting));
+      const args = node.args.map((arg) => this._evalFormulaNode(arg, entities, values, visiting, missing));
       if (args.some((value) => value === null || value === undefined || isNaN(value))) return null;
       if (node.name === 'abs') return args.length === 1 ? Math.abs(args[0]) : null;
       if (node.name === 'min') return args.length > 0 ? Math.min(...args) : null;
@@ -378,7 +391,7 @@ class StatisticsTableCard extends HTMLElement {
     }
 
     visiting.add(entityIndex);
-    const computed = this._evalFormulaNode(entity.formulaAst, entities, values, visiting);
+    const computed = this._evalFormulaNode(entity.formulaAst, entities, values, visiting, entity.missing);
     values[entityIndex] = computed;
     visiting.delete(entityIndex);
     return computed;
@@ -388,6 +401,15 @@ class StatisticsTableCard extends HTMLElement {
     entities.forEach((entity, index) => {
       if (entity.type !== 'derived') return;
       this._resolveEntityValue(entities, index, new Array(entities.length));
+    });
+  }
+
+  _evaluateDerivedValues(entities, values) {
+    const hasData = entities.some((entity, index) =>
+      entity.type === 'entity' && Number.isFinite(values[index]));
+    entities.forEach((entity, index) => {
+      if (entity.type !== 'derived') return;
+      values[index] = hasData ? this._resolveEntityValue(entities, index, values) : null;
     });
   }
 
@@ -481,13 +503,8 @@ class StatisticsTableCard extends HTMLElement {
     });
 
     rows.forEach((row) => {
-      entities.forEach((entity, colIdx) => {
-        if (entity.type !== 'derived') return;
-        row.values[colIdx] = this._resolveEntityValue(entities, colIdx, row.values);
-        if (row.prev) {
-          row.prev[colIdx] = this._resolveEntityValue(entities, colIdx, row.prev);
-        }
-      });
+      this._evaluateDerivedValues(entities, row.values);
+      if (row.prev) this._evaluateDerivedValues(entities, row.prev);
     });
 
     return rows;
@@ -535,10 +552,7 @@ class StatisticsTableCard extends HTMLElement {
       }
     });
 
-    entities.forEach((entity, index) => {
-      if (entity.type !== 'derived') return;
-      totals[index] = this._resolveEntityValue(entities, index, totals);
-    });
+    this._evaluateDerivedValues(entities, totals);
 
     return totals;
   }

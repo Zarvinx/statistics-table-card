@@ -6,8 +6,8 @@
 body {font: 15px system-ui; margin:24px; background:#151515; color:#eee; --primary-text-color:#eee; --secondary-text-color:#aaa; --divider-color:#444; --card-background-color:#222; --secondary-background-color:#292929;}
 main {max-width:1000px; margin:auto;} select {font:inherit; margin-bottom:16px;} pre {white-space:pre-wrap;} statistics-table-card {display:block;}
 </style>
-<main><h1>v0.3.0 browser checks</h1><pre id="results">Running...</pre>
-<label>Scenario <select id="scenario"><option value="none">German / no formatting</option><option value="quote_decimal">German / Swiss formatting</option><option value="decimal_comma">German / decimal comma</option><option value="labels">Custom labels and hidden sources</option></select></label>
+<main><h1>Statistics Table Card browser checks</h1><pre id="results">Running...</pre>
+<label>Scenario <select id="scenario"><option value="none">German / no formatting</option><option value="quote_decimal">German / Swiss formatting</option><option value="decimal_comma">German / decimal comma</option><option value="labels">Custom labels and hidden sources</option><option value="missing-zero">Missing input / zero default</option><option value="missing-strict">Missing input / strict</option></select></label>
 <div id="card"></div></main>
 <script src="../statistics-table-card.js"></script>
 <script>
@@ -22,6 +22,18 @@ const config = {
 };
 function make(scenario) {
  const card=document.createElement('statistics-table-card');
+ if(scenario.startsWith('missing-')){
+  card.setConfig({title:'Missing formula inputs',year:2026,missing:scenario==='missing-strict'?'strict':'zero',entities:[
+   {entity:'sensor.total',id:'total',name:'Total',unit:'kWh'},
+   {entity:'sensor.appliance',id:'appliance',name:'Appliance',unit:'kWh'},
+   {type:'derived',id:'remaining',name:'Untracked',formula:'total - appliance',unit:'kWh',yoy:'percent'},
+  ]});
+  card.hass={locale:{language:'en',number_format:'none'},callWS:async()=>({
+   'sensor.total':[...points(100),{start:new Date(2026,1,15).getTime(),change:120},{start:new Date(2026,3,15).getTime(),change:0}],
+   'sensor.appliance':[{start:new Date(2026,1,15).getTime(),change:20}],
+  })};
+  return card;
+ }
  card.setConfig({...config, ...(scenario==='labels' ? {labels:{total:'<Total> & "sum"',month:'Month <test>',export:'Export "CSV"',months:Array(12).fill('<Month>')}} : {})});
  card.hass={locale:{language:'de',number_format:scenario==='labels'?'none':scenario},callWS:async()=>data};
  return card;
@@ -42,6 +54,18 @@ async function run(){
    results.push(check(root.querySelector('tbody td').textContent==='<Month>','literal month label'));
    results.push(check(!root.querySelector('test,total,month'),'labels create no HTML elements'));
   }
+ }
+ for(const scenario of ['missing-zero','missing-strict']){
+  const card=make(scenario);document.querySelector('#card').replaceChildren(card);
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const root=card.shadowRoot;
+  const january=root.querySelector('tbody tr:nth-child(1) td:nth-child(4)').textContent;
+  results.push(check(scenario==='missing-zero'?january.startsWith('100.0')&&january.includes('0.0%'):january==='—',scenario+' missing input and previous year'));
+  results.push(check(root.querySelector('tbody tr:nth-child(2) td:nth-child(4)').textContent==='100.0',scenario+' complete inputs'));
+  results.push(check(root.querySelector('tbody tr:nth-child(3) td:nth-child(4)').textContent==='—',scenario+' entirely empty month'));
+  results.push(check(root.querySelector('tbody tr:nth-child(4) td:nth-child(4)').textContent===(scenario==='missing-zero'?'0.0':'—'),scenario+' recorded zero'));
+  results.push(check(root.querySelector('tbody tr:nth-child(12) td:nth-child(4)').textContent==='—',scenario+' future month'));
+  results.push(check(root.querySelector('tfoot td:nth-child(4)').textContent.startsWith('200.0'),scenario+' aggregate total'));
  }
  document.querySelector('#results').textContent=results.join('\n');
  show();
