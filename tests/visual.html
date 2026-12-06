@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics Table Card visual checks</title>
+<style>
+  :root {color-scheme:light; --primary-text-color:#212121; --secondary-text-color:#616161; --disabled-text-color:#757575; --card-background-color:#fff; --primary-background-color:#fafafa; --secondary-background-color:#f5f5f5; --divider-color:#e0e0e0; --primary-color:#03a9f4; --rgb-primary-color:3,169,244; --success-color:#0f7b3b; --error-color:#c62828;}
+  :root.dark {color-scheme:dark; --primary-text-color:#eee; --secondary-text-color:#aaa; --disabled-text-color:#888; --card-background-color:#1c1c1c; --primary-background-color:#111; --secondary-background-color:#282828; --divider-color:#404040; --success-color:#66bb6a; --error-color:#ef5350;}
+  body {margin:24px; background:var(--primary-background-color); color:var(--primary-text-color); font:14px system-ui;}
+  main {max-width:760px;margin:auto;}
+  label {display:inline-flex;gap:8px;align-items:center;margin-bottom:16px;}
+  button,select {font:inherit;}
+  #results {white-space:pre-wrap;}
+</style>
+<main>
+  <h1>Frozen column and theme checks</h1>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Table width <select id="width"><option value="760px">Desktop</option><option value="360px">Mobile</option></select></label>
+  <button id="scroll">Scroll table sideways</button>
+  <button id="start">Reset scroll</button>
+  <button id="check">Check frozen column</button>
+  <div id="card"></div>
+  <pre id="results"></pre>
+</main>
+<script src="../statistics-table-card.js"></script>
+<script>
+  customElements.define('ha-card',class extends HTMLElement {
+    constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:12px;}</style><slot></slot>';}
+  });
+  const year=new Date().getFullYear();
+  const card=document.createElement('statistics-table-card');
+  const entities=Array.from({length:10},(_,i)=>({entity:`sensor.column_${i}`, name:['Consumption','Grid','Grid cost','Solar','EV','House','Savings','Battery charge','Battery discharge','Net cost'][i],unit:[2,6,9].includes(i)?'€':'kWh',decimals:1,yoy:'percent'}));
+  card.setConfig({title:'Monthly Energy',year,entities});
+  card.hass={locale:{language:'en',number_format:'comma_decimal'},callWS:async()=>Object.fromEntries(entities.map((entity,i)=>[entity.entity,[year-1,year].flatMap(y=>Array.from({length:12},(_,m)=>({start:new Date(y,m,15).getTime(),change:m===3?null:1000+(i*137)+(m*53)+(y===year?70:0)})))]))};
+  document.querySelector('#card').append(card);
+  document.querySelector('#theme').addEventListener('change',event=>document.documentElement.classList.toggle('dark',event.target.value==='dark'));
+  document.querySelector('#width').addEventListener('change',event=>document.querySelector('#card').style.maxWidth=event.target.value);
+  document.querySelector('#scroll').addEventListener('click',()=>card.shadowRoot.querySelector('#tscroll').scrollLeft=317);
+  document.querySelector('#start').addEventListener('click',()=>card.shadowRoot.querySelector('#tscroll').scrollLeft=0);
+  async function checkFrozenColumn(){
+    const root=card.shadowRoot;
+    const scroll=root.querySelector('#tscroll');
+    const results=[];
+    for(const theme of ['light','dark']){
+      document.documentElement.classList.toggle('dark',theme==='dark');
+      for(const width of ['360px','760px']){
+        document.querySelector('#card').style.maxWidth=width;
+        scroll.scrollLeft=317;
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        for(const row of root.querySelectorAll('tr')){
+          const first=row.cells[0], next=row.cells[1];
+          const delta=first.getBoundingClientRect().left-scroll.getBoundingClientRect().left;
+          if(Math.abs(delta)>0.1)throw Error(`${theme} ${width}: frozen cell offset ${delta}`);
+          const background=getComputedStyle(first).backgroundColor;
+          if(background!==getComputedStyle(next).backgroundColor)throw Error(`${theme} ${width}: row backgrounds differ`);
+          const canvas=document.createElement('canvas');
+          const context=canvas.getContext('2d');
+          context.fillStyle=background;context.fillRect(0,0,1,1);
+          if(context.getImageData(0,0,1,1).data[3]!==255)throw Error('Transparent frozen cell');
+          if(getComputedStyle(first).opacity!=='1')throw Error('Translucent frozen cell');
+          const rect=first.getBoundingClientRect();
+          if(rect.top>=0&&rect.bottom<=innerHeight){
+            const hit=root.elementFromPoint(rect.left+0.25,rect.top+rect.height/2);
+            if(hit!==first&&!first.contains(hit))throw Error('Scrolled content exposed at left edge');
+          }
+        }
+        results.push(`PASS ${theme} ${width}: header, 12 months and footer flush, opaque and matched to row`);
+      }
+    }
+    document.querySelector('#results').textContent=results.join('\n');
+    document.querySelector('#theme').value='dark';
+    document.querySelector('#width').value='760px';
+  }
+  document.querySelector('#check').addEventListener('click',()=>checkFrozenColumn().catch(error=>document.querySelector('#results').textContent='FAIL '+error.message));
+</script>
